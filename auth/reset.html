@@ -28,6 +28,7 @@
   button,.btn-link{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:20px;padding:0 24px;background:var(--accent);color:var(--on-accent);border:0;border-radius:6px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;}
   button:focus-visible,.btn-link:focus-visible{outline:2px solid var(--fg);outline-offset:2px;}
   .msg{margin-top:12px;font-size:14px;min-height:21px;}
+  .unusable #sub,.unusable input,.unusable button{display:none;}
   .msg.err{color:var(--danger);} .msg.ok{color:var(--good);}
   /* Başarı başlığının rengi betikte satır içi yazılıdır; açık zeminde de okunsun diye burada belirlenir. */
   #form h1{margin-top:12px;color:var(--good) !important;}
@@ -59,7 +60,7 @@
           integrity="sha384-UQ9Ztz63gzT2JZCuDRkNXV8RP/gXxdPUuM9LKlz2BzqGx9xFYNAK8yAEgbfZHs7P"
           crossorigin="anonymous"></script>
   <script>
-    // YH B5 (S-I18NI-A3.a): i18n_catalog.js eksik kopyalandıysa betik DÜŞMESİN — şifre sıfırlama yine bağlansın (dağıtım: BUILD.md §6,
+    // YH B5 (S-I18NI-A3.a): i18n_catalog.js eksik kopyalandıysa betik DÜŞMESİN — şifre sıfırlama yine bağlansın (dağıtım: docs/BUILD.md §6,
     // üç dosya BİRLİKTE). Eksik katalog konsola yazılır (teşhis izi).
     if (typeof window.uygulaDil !== "function") {
       console.error("PEMF: i18n_catalog.js yuklenemedi (auth-pages: uc dosya birlikte kopyalanmali)");
@@ -98,12 +99,23 @@
       else if (event === "SIGNED_OUT") kurtarmaKimligi = null;
     });
 
+    // 2.4.5 #46: bağlantı işe yaramıyorsa (süresi dolmuş, daha önce kullanılmış, internet yok) bu sayfa AÇILINCA yazar ve kutular çizilmez;
+    // eskiden iki şifre yazılıp gönderilince öğreniliyordu. Adresi istemci çözer; oturum kurulamadıysa bağlantı işe yaramıyordur.
+    sb.auth.initialize().then(async ({ error }) => {
+      const { data } = await sb.auth.getSession();
+      if (data && data.session) return;
+      document.getElementById("card").classList.add("unusable");
+      setMsg(error && error.name === "AuthRetryableFetchError" ? tf("authSayfa.reset.hata.baglanti") : tf("authSayfa.reset.hata.sureDolmus"), false);
+    });
+
     document.getElementById("go").onclick = async () => {
       const pw = document.getElementById("pw").value, pw2 = document.getElementById("pw2").value;
       // Politika, uygulamanın KAYIT ekranıyla AYNI olmalı (services/authApi.ts isPasswordValid:
       // >=8 karakter + büyük + küçük + rakam). Burada yalnız "en az 6" aranıyordu → sıfırlama,
       // kayıt politikasını atlatan bir arka kapıydı: mevcut bir hesap 6 haneli zayıf bir şifreye
       // DÜŞÜRÜLEBİLİYORDU.
+      // Boşlukla başlayan / biten yeni şifre hiçbir formda kabul edilmez: kutuda görünmez (authApi.ts hasEdgeSpace).
+      if (pw !== pw.trim()) return setMsg(tf("authSayfa.reset.hata.bosluk"), false);
       if (pw.length < 8 || !/[A-Z]/.test(pw) || !/[a-z]/.test(pw) || !/\d/.test(pw)) {
         return setMsg(tf("authSayfa.reset.hata.kurallar"), false);
       }
